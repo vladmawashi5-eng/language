@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Language Game</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+
+<style>
+body {
+    margin: 0;
+    font-family: 'Poppins', sans-serif;
+    text-align: center;
+    background: url("https://images.unsplash.com/photo-1501785888041-af3ef285b470") no-repeat center center fixed;
+    background-size: cover;
+}
+
+.overlay {
+    background: linear-gradient(
+        rgba(255,255,255,0.5),
+        rgba(255,255,255,0.7)
+    );
+    min-height: 100vh;
+}
+
+/* боковые узоры */
+body::before, body::after {
+    content:"";
+    position:fixed;
+    top:0;
+    width:120px;
+    height:100%;
+    background: repeating-linear-gradient(
+        45deg,
+        rgba(76,175,80,0.15),
+        rgba(76,175,80,0.15) 10px,
+        transparent 10px,
+        transparent 20px
+    );
+}
+body::before {left:0;}
+body::after {right:0;}
+
+#menu {
+    height:100vh;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    padding:20px;
+}
+
+#menu h1 {
+    font-size:42px;
+    margin-bottom:10px;
+}
+
+/* ✨ текст предыстории */
+.intro {
+    max-width:600px;
+    background: rgba(255,255,255,0.7);
+    padding:20px;
+    border-radius:15px;
+    margin-bottom:20px;
+    font-size:16px;
+    line-height:1.5;
+}
+
+.start-btn {
+    padding:15px 30px;
+    font-size:20px;
+    background:#4CAF50;
+    color:white;
+    border:none;
+    border-radius:10px;
+    cursor:pointer;
+}
+
+#gameScreen {display:none;}
+
+.levels button, .hint-btn, .back-btn {
+    margin:5px;
+    padding:10px;
+    border:none;
+    background:#333;
+    color:white;
+    border-radius:8px;
+    cursor:pointer;
+}
+
+.levels button:hover, .hint-btn:hover, .back-btn:hover {
+    background:#4CAF50;
+}
+
+.game {
+    position:relative;
+    width:400px;
+    margin:20px auto;
+}
+
+.game img {
+    width:100%;
+    border-radius:10px;
+}
+
+.point {
+    position:absolute;
+    width:40px;
+    height:40px;
+    cursor:pointer;
+}
+
+.point:hover {
+    background:rgba(255,0,0,0.3);
+    border-radius:50%;
+}
+
+.hint {
+    background:yellow;
+    border-radius:50%;
+}
+
+#wordsList span {
+    margin:5px;
+    padding:5px 10px;
+    background:#ddd;
+    border-radius:5px;
+}
+
+.found {
+    background:#4CAF50;
+    color:white;
+}
+
+#timer {
+    font-size:18px;
+    font-weight:600;
+}
+</style>
+</head>
+
+<body>
+
+<div class="overlay">
+
+<!-- МЕНЮ -->
+<div id="menu">
+<h1>🎮 Language Game</h1>
+
+<div class="intro">
+🌍 <b>Welcome!</b><br><br>
+This is a website where you can improve your language level in an interactive way.<br><br>
+🎯 Find objects on the picture, learn new words, and train your memory.<br><br>
+🧠 If you don’t know a word — just click and learn it instantly!<br><br>
+🚀 Ready to start your journey?
+</div>
+
+<button class="start-btn" onclick="startGame()">▶️ Start Game</button>
+</div>
+
+<!-- ИГРА -->
+<div id="gameScreen">
+
+<button class="back-btn" onclick="goMenu()">⬅ Back</button>
+
+<div class="levels">
+<button onclick="loadLevel('A1')">A1</button>
+<button onclick="loadLevel('A2')">A2</button>
+<button onclick="loadLevel('B1')">B1</button>
+<button onclick="loadLevel('B2')">B2</button>
+<button onclick="loadLevel('CN')">CN</button>
+<button onclick="loadLevel('FR')">FR</button>
+</div>
+
+<button class="hint-btn" onclick="showHint()">💡 Hint</button>
+
+<div id="timer">⏱️ 0 sec</div>
+
+<div id="wordsList"></div>
+<div class="game" id="game"></div>
+<p id="result"></p>
+
+</div>
+
+</div>
+
+<script>
+
+function startGame(){
+menu.style.display="none";
+gameScreen.style.display="block";
+}
+
+function goMenu(){
+menu.style.display="flex";
+gameScreen.style.display="none";
+clearInterval(timer);
+}
+
+let found={},currentWords={},currentLevel="",time=0,timer;
+
+function startTimer(){
+clearInterval(timer);
+time=0;
+updateTimer();
+timer=setInterval(()=>{time++;updateTimer();},1000);
+}
+
+function updateTimer(){
+timerDiv=document.getElementById("timer");
+timerDiv.innerText="⏱️ "+time+" sec";
+}
+
+function speak(word){
+let s=new SpeechSynthesisUtterance(word);
+if(currentLevel==="CN") s.lang="zh-CN";
+else if(currentLevel==="FR") s.lang="fr-FR";
+else s.lang="en-US";
+speechSynthesis.speak(s);
+}
+
+function winSound(){
+let ctx=new AudioContext();
+[523,659,784,1046].forEach((f,i)=>{
+let o=ctx.createOscillator(),g=ctx.createGain();
+o.frequency.value=f;
+g.gain.value=0.08;
+o.connect(g);g.connect(ctx.destination);
+o.start(ctx.currentTime+i*0.2);
+o.stop(ctx.currentTime+i*0.2+0.3);
+});
+}
+
+function showHint(){
+let left=Object.keys(currentWords).filter(k=>!found[k]);
+if(!left.length)return;
+let k=left[Math.random()*left.length|0];
+let el=document.getElementById("point-"+k);
+el.classList.add("hint");
+setTimeout(()=>el.classList.remove("hint"),2000);
+}
+
+const levels={
+A1:{img:"https://images.unsplash.com/photo-1517673132405-a56a62b18caf",
+words:{
+apple:{label:"apple",top:30,left:40,text:"яблоко"},
+table:{label:"table",top:70,left:30,text:"стол"},
+book:{label:"book",top:50,left:60,text:"книга"},
+chair:{label:"chair",top:80,left:50,text:"стул"},
+pen:{label:"pen",top:45,left:75,text:"ручка"}
+}},
+A2:{img:"https://images.unsplash.com/photo-1503676260728-1c00da094a0b",
+words:{
+laptop:{label:"laptop",top:50,left:50,text:"ноутбук"},
+coffee:{label:"coffee",top:70,left:60,text:"кофе"},
+phone:{label:"phone",top:60,left:30,text:"телефон"},
+bag:{label:"bag",top:80,left:20,text:"сумка"},
+window:{label:"window",top:20,left:50,text:"окно"}
+}},
+B1:{img:"https://images.unsplash.com/photo-1492724441997-5dc865305da7",
+words:{
+keyboard:{label:"keyboard",top:60,left:50,text:"клавиатура"},
+screen:{label:"screen",top:30,left:50,text:"экран"},
+notebook:{label:"notebook",top:70,left:40,text:"блокнот"},
+headphones:{label:"headphones",top:40,left:70,text:"наушники"},
+mouse:{label:"mouse",top:80,left:60,text:"мышка"}
+}},
+B2:{img:"https://images.unsplash.com/photo-1498050108023-c5249f4df085",
+words:{
+monitor:{label:"monitor",top:35,left:50,text:"монитор"},
+desk:{label:"desk",top:80,left:50,text:"стол"},
+lamp:{label:"lamp",top:30,left:30,text:"лампа"},
+keyboard:{label:"keyboard",top:65,left:50,text:"клавиатура"},
+plant:{label:"plant",top:40,left:80,text:"растение"}
+}},
+CN:{img:"https://images.unsplash.com/photo-1517673132405-a56a62b18caf",
+words:{
+apple:{label:"苹果",top:30,left:40,text:"яблоко"},
+table:{label:"桌子",top:70,left:30,text:"стол"},
+book:{label:"书",top:50,left:60,text:"книга"},
+chair:{label:"椅子",top:80,left:50,text:"стул"},
+pen:{label:"笔",top:45,left:75,text:"ручка"}
+}},
+FR:{img:"https://images.unsplash.com/photo-1517673132405-a56a62b18caf",
+words:{
+apple:{label:"pomme",top:30,left:40,text:"яблоко"},
+table:{label:"table",top:70,left:30,text:"стол"},
+book:{label:"livre",top:50,left:60,text:"книга"},
+chair:{label:"chaise",top:80,left:50,text:"стул"},
+pen:{label:"stylo",top:45,left:75,text:"ручка"}
+}}
+};
+
+function loadLevel(level){
+currentLevel=level;
+startTimer();
+
+game.innerHTML="";
+wordsList.innerHTML="";
+found={};
+
+let img=document.createElement("img");
+img.src=levels[level].img;
+game.appendChild(img);
+
+let words=levels[level].words;
+currentWords=words;
+
+for(let k in words){
+
+let span=document.createElement("span");
+span.innerText=words[k].label;
+span.id="word-"+k;
+wordsList.appendChild(span);
+
+let point=document.createElement("div");
+point.className="point";
+point.id="point-"+k;
+point.style.top=words[k].top+"%";
+point.style.left=words[k].left+"%";
+
+point.onclick=()=>{
+if(!found[k]){
+found[k]=true;
+span.classList.add("found");
+result.innerText=words[k].text;
+speak(words[k].label);
+
+if(Object.keys(found).length===5){
+clearInterval(timer);
+result.innerText="🎉 You win! "+time+" sec";
+winSound();
+}
+}
+};
+
+game.appendChild(point);
+}
+}
+
+</script>
+
+</body>
+</html>
